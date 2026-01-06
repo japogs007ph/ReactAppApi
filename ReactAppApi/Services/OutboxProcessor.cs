@@ -1,66 +1,79 @@
 ﻿using Dapper;
+using ReactAppApi.Contracts.Events;
 using ReactAppApi.Models;
 using System.Data;
+using System.Data.SqlClient;
+using System.Text.Json;
 
 namespace ReactAppApi.Services
 {
-    public class OutboxProcessor: BackgroundService
+    public class OutboxProcessor : BackgroundService
     {
-        private readonly IServiceScopeFactory _scopeFactory;
-        private readonly ILogger<OutboxProcessor> _logger;
+        private readonly string _connectionString;
         private readonly IEventPublisher _publisher;
+        private readonly ILogger<OutboxProcessor> _logger;
+
+        private const int MAX_RETRIES = 5;
 
         public OutboxProcessor(
-            IServiceScopeFactory scopeFactory,
+            IConfiguration configuration,
             IEventPublisher publisher,
             ILogger<OutboxProcessor> logger)
         {
-            _scopeFactory = scopeFactory;
+            _connectionString = configuration.GetConnectionString("DefaultConnection")!;
             _publisher = publisher;
             _logger = logger;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            _logger.LogInformation("OutboxProcessor started");
-
             while (!stoppingToken.IsCancellationRequested)
+            {
+                await ProcessOutboxAsync(stoppingToken);
+                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+            }
+        }
+
+        private async Task ProcessOutboxAsync(CancellationToken token)
+        {
+            using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync(token);
+
+            var messages = await connection.QueryAsync<OutboxMessage>(
+                @"SELECT TOP 10 *
+              FROM OutboxMessages
+              WHERE ProcessedOnUtc IS NULL
+                AND RetryCount < @MaxRetries
+              ORDER BY OccurredOnUtc",
+                new { MaxRetries = MAX_RETRIES });
+
+            foreach (var message in messages)
             {
                 try
                 {
-                    using var scope = _scopeFactory.CreateScope();
-                    var conn = scope.ServiceProvider.GetRequiredService<IDbConnection>();
-
-                    var messages = await conn.QueryAsync<OutboxMessage>(
-                        @"SELECT TOP 10 *
-                          FROM OutboxMessages
-                          WHERE ProcessedOnUtc IS NULL
-                          ORDER BY OccurredOnUtc");
-
-                    foreach (var msg in messages)
+                    if (message.Type == "UserLoggedIn")
                     {
-                        try
-                        {
-                            await _publisher.PublishAsync(msg.Type, msg.Payload);
-
-                            await conn.ExecuteAsync(
-                                @"UPDATE OutboxMessages
-                                  SET ProcessedOnUtc = @Now
-                                  WHERE Id = @Id",
-                                new { Now = DateTime.UtcNow, msg.Id });
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.LogError(ex, "Failed to publish OutboxMessage {Id}", msg.Id);
-                        }
+                        var evt = JsonSerializer.Deserialize<UserLoggedInEvent>(message.Payload)!;
+                        await _publisher.PublishAsync(evt);
                     }
+
+                    await connection.ExecuteAsync(
+                        @"UPDATE OutboxMessages
+                      SET ProcessedOnUtc = @Now
+                      WHERE Id = @Id",
+                        new { Now = DateTime.UtcNow, message.Id });
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "OutboxProcessor loop failed");
-                }
+                    _logger.LogError(ex, "Failed to process outbox message {Id}", message.Id);
 
-                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+                    await connection.ExecuteAsync(
+                        @"UPDATE OutboxMessages
+                      SET RetryCount = RetryCount + 1,
+                          LastError = @Error
+                      WHERE Id = @Id",
+                        new { Error = ex.Message, message.Id });
+                }
             }
         }
     }

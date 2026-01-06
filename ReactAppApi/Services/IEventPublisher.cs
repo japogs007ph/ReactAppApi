@@ -1,7 +1,8 @@
 ﻿namespace ReactAppApi.Services
 {
+
     public interface IEventPublisher
     {
-        Task PublishAsync(string eventType, string payload);
+        Task PublishAsync<T>(T @event);
     }
 }

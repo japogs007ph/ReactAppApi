@@ -6,6 +6,7 @@ using ReactAppApi.Services;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using ReactAppApi.Contracts.Events;
 
 namespace ReactAppApi.Controllers
 {
@@ -44,7 +45,6 @@ namespace ReactAppApi.Controllers
                     return Unauthorized();
                 }
 
-                // Update login info
                 await connection.ExecuteAsync(
                     @"UPDATE LoginInfo 
                       SET LastLoginAt = @Now, FailedLoginAttempts = 0 
@@ -52,23 +52,20 @@ namespace ReactAppApi.Controllers
                     new { Now = DateTime.UtcNow, Id = user.Id },
                     transaction);
 
-                // Create login event
-                var loginEvent = new
-                {
+                var loginEvent = new UserLoggedInEvent(
                     user.Id,
-                    user.Username,
-                    LoginAt = DateTime.UtcNow
-                };
+                    user.UserName,
+                    DateTime.UtcNow
+                );
 
-                // Store event in Outbox
                 await connection.ExecuteAsync(
-                    @"INSERT INTO OutboxMessages 
-                      (Id, Type, Payload, OccurredOnUtc)
-                      VALUES (@Id, @Type, @Payload, @OccurredOnUtc)",
+                    @"INSERT INTO OutboxMessages
+                      (Id, Type, Payload, OccurredOnUtc, Status, RetryCount)
+                      VALUES (@Id, @Type, @Payload, @OccurredOnUtc, 0, 0)",
                     new
                     {
                         Id = Guid.NewGuid(),
-                        Type = "UserLoggedIn",
+                        Type = "UserLoggedIn.v1",
                         Payload = JsonSerializer.Serialize(loginEvent),
                         OccurredOnUtc = DateTime.UtcNow
                     },
@@ -79,12 +76,13 @@ namespace ReactAppApi.Controllers
                 var token = _jwtService.GenerateToken(user);
                 return Ok(new { Token = token });
             }
-            catch (Exception ex)
+            catch
             {
                 transaction.Rollback();
-                return StatusCode(500, ex.Message);
+                throw;
             }
         }
+
 
         // ----------------- Password Helpers -----------------
         // Generate hash + salt

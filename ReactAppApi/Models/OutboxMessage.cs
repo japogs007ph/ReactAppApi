@@ -7,5 +7,9 @@
         public string Payload { get; set; } = default!;
         public DateTime OccurredOnUtc { get; set; }
         public DateTime? ProcessedOnUtc { get; set; }
+
+        public int Status { get; set; }
+        public int RetryCount { get; set; }
+        public string? LastError { get; set; }
     }
 }

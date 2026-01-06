@@ -31,7 +31,7 @@ builder.Services.AddAuthentication(options =>
 });
 
 builder.Services.AddSingleton<IEventPublisher, EventPublisher>();
-//builder.Services.AddHostedService<OutboxProcessor>();
+builder.Services.AddHostedService<OutboxProcessor>();
 
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
@@ -75,7 +75,7 @@ if (!app.Environment.IsDevelopment())
 app.UseSwagger();
 app.UseSwaggerUI();
 
-//app.UseHttpsRedirection();
+app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 

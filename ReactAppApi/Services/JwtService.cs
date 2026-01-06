@@ -29,7 +29,7 @@ namespace ReactAppApi.Services
             var claims = new[]
             {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-            new Claim(JwtRegisteredClaimNames.NameId, user.Username)
+            new Claim(JwtRegisteredClaimNames.NameId, user.UserName)
         };
 
             var token = new JwtSecurityToken(
