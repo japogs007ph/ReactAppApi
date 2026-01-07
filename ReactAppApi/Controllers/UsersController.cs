@@ -6,7 +6,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using ReactAppApi.Contracts.Events;
-using Microsoft.Data.SqlClient;
 
 namespace ReactAppApi.Controllers
 {
