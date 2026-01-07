@@ -83,7 +83,6 @@ namespace ReactAppApi.Controllers
             }
         }
 
-
         // ----------------- Password Helpers -----------------
         // Generate hash + salt
         private void CreatePasswordHash(string password, out byte[] hash, out byte[] salt)
@@ -109,7 +108,6 @@ namespace ReactAppApi.Controllers
         {
             try
             {
-
                 string username = "admin";
                 string password = "Admin@123";
 
