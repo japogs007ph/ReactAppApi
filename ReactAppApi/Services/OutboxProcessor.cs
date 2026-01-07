@@ -2,7 +2,7 @@
 using ReactAppApi.Contracts.Events;
 using ReactAppApi.Models;
 using System.Data;
-using System.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using System.Text.Json;
 
 namespace ReactAppApi.Services

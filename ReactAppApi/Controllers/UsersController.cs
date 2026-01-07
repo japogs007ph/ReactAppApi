@@ -1,12 +1,12 @@
 ﻿using Dapper;
 using Microsoft.AspNetCore.Mvc;
-using System.Data.SqlClient;
 using ReactAppApi.Models;
 using ReactAppApi.Services;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using ReactAppApi.Contracts.Events;
+using Microsoft.Data.SqlClient;
 
 namespace ReactAppApi.Controllers
 {
