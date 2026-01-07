@@ -9,7 +9,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = ".github", ".github", "{495F
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "workflows", "workflows", "{8C015316-9EDA-4BBD-B119-CC79B90898F4}"
 	ProjectSection(SolutionItems) = preProject
-		ReactAppApi\.github\workflows\ci.yml = ReactAppApi\.github\workflows\ci.yml
+		ci.yml = ci.yml
 	EndProjectSection
 EndProject
 Global
