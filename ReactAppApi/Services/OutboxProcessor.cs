@@ -1,7 +1,6 @@
 ﻿using Dapper;
 using ReactAppApi.Contracts.Events;
 using ReactAppApi.Models;
-using System.Data;
 using Microsoft.Data.SqlClient;
 using System.Text.Json;
 

@@ -6,6 +6,23 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
+AppContext.SetSwitch(
+    "Switch.Microsoft.Data.SqlClient.UseAzureAuthentication",
+    false
+);
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowVite",
+        policy =>
+        {
+            policy
+                .WithOrigins("http://localhost:5173")
+                .AllowAnyHeader()
+                .AllowAnyMethod();
+        });
+});
+
 // JWT configuration
 builder.Services.AddScoped<IJwtService, JwtService>();
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
@@ -67,15 +84,13 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
-if (!app.Environment.IsDevelopment())
-{
-    app.UseDeveloperExceptionPage();
-}
-
 app.UseSwagger();
 app.UseSwaggerUI();
 
 app.UseHttpsRedirection();
+
+app.UseCors("AllowVite");
+
 app.UseAuthentication();
 app.UseAuthorization();
 
