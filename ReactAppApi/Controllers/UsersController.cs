@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using ReactAppApi.Contracts.Events;
 using Microsoft.Data.SqlClient;
+using Azure.Core;
 //using System.Data.SqlClient;
 
 namespace ReactAppApi.Controllers
@@ -17,6 +18,9 @@ namespace ReactAppApi.Controllers
     {
         private readonly string _connectionString;
         private readonly IJwtService _jwtService;
+
+        public record LoginResponse(string AccessToken, string RefreshToken);
+        public record RefreshRequest(string RefreshToken);
 
         public UsersController(IConfiguration configuration, IJwtService jwtService)
         {
@@ -74,14 +78,66 @@ namespace ReactAppApi.Controllers
 
                 transaction.Commit();
 
-                var token = _jwtService.GenerateToken(user);
-                return Ok(new { Token = token });
+                var accessToken = _jwtService.GenerateToken(user);
+                var refreshToken = _jwtService.GenerateRefreshToken();
+
+                await connection.ExecuteAsync(
+                    @"INSERT INTO RefreshTokens (Id, UserId, Token, ExpiresAt)
+                    VALUES (@Id, @UserId, @Token, @ExpiresAt)",
+                    new
+                    {
+                        Id = Guid.NewGuid(),
+                        UserId = user.Id,
+                        Token = refreshToken,
+                        ExpiresAt = DateTime.UtcNow.AddDays(7)
+                    });
+
+                return Ok(new LoginResponse(accessToken, refreshToken));
+
             }
             catch
             {
                 transaction.Rollback();
                 throw;
             }
+        }
+
+        [HttpPost("refresh")]
+        public async Task<IActionResult> Refresh([FromBody] RefreshRequest request)
+        {
+            using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync();
+
+            var tokenRow = await connection.QuerySingleOrDefaultAsync<dynamic>(
+                @"SELECT * FROM RefreshTokens 
+                WHERE Token = @Token AND RevokedAt IS NULL AND ExpiresAt > SYSUTCDATETIME()",
+                new { Token = request.RefreshToken });
+
+            if (tokenRow == null)
+                return Unauthorized("Invalid refresh token");
+
+            var user = await connection.QuerySingleAsync<User>(
+                "SELECT * FROM LoginInfo WHERE Id = @Id",
+                new { Id = (int)tokenRow.UserId });
+
+            var newAccessToken = _jwtService.GenerateToken(user);
+            var newRefreshToken = _jwtService.GenerateRefreshToken();
+
+            // Rotate refresh token
+            await connection.ExecuteAsync(
+                @"UPDATE RefreshTokens SET RevokedAt = SYSUTCDATETIME() WHERE Id = @Id;
+                  INSERT INTO RefreshTokens (Id, UserId, Token, ExpiresAt)
+                  VALUES (@NewId, @UserId, @Token, @ExpiresAt)",
+                new
+                {
+                    Id = (Guid)tokenRow.Id,
+                    NewId = Guid.NewGuid(),
+                    UserId = user.Id,
+                    Token = newRefreshToken,
+                    ExpiresAt = DateTime.UtcNow.AddDays(7)
+                });
+
+            return Ok(new LoginResponse(newAccessToken, newRefreshToken));
         }
 
         // ----------------- Password Helpers -----------------
