@@ -8,7 +8,6 @@ using System.Text.Json;
 using ReactAppApi.Contracts.Events;
 using Microsoft.Data.SqlClient;
 using Azure.Core;
-//using System.Data.SqlClient;
 
 namespace ReactAppApi.Controllers
 {
