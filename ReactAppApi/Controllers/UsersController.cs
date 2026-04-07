@@ -7,7 +7,6 @@ using System.Text;
 using System.Text.Json;
 using ReactAppApi.Contracts.Events;
 using Microsoft.Data.SqlClient;
-using Azure.Core;
 
 namespace ReactAppApi.Controllers
 {
@@ -135,6 +134,9 @@ namespace ReactAppApi.Controllers
                     Token = newRefreshToken,
                     ExpiresAt = DateTime.UtcNow.AddDays(7)
                 });
+
+            if (newAccessToken == null)
+                return Unauthorized(); 
 
             return Ok(new LoginResponse(newAccessToken, newRefreshToken));
         }
