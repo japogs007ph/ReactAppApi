@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using ReactAppApi.Contracts.Events;
 using Microsoft.Data.SqlClient;
+using static ReactAppApi.Models.UserDto;
 
 namespace ReactAppApi.Controllers
 {
@@ -18,6 +19,7 @@ namespace ReactAppApi.Controllers
         private readonly IJwtService _jwtService;
 
         public record LoginResponse(string AccessToken, string RefreshToken);
+
         public record RefreshRequest(string RefreshToken);
 
         public UsersController(IConfiguration configuration, IJwtService jwtService)
@@ -139,6 +141,111 @@ namespace ReactAppApi.Controllers
                 return Unauthorized(); 
 
             return Ok(new LoginResponse(newAccessToken, newRefreshToken));
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetUsers()
+        {
+            using var connection = new SqlConnection(_connectionString);
+
+            var users = await connection.QueryAsync(
+                @"SELECT Id, UserName, Role, IsActive
+                FROM LoginInfo WHERE Id <> 1");
+
+            return Ok(users);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> CreateUser(CreateUserDto dto)
+        {
+            try
+            {
+                CreatePasswordHash(dto.Password, out byte[] hash, out byte[] salt);
+
+                using var connection = new SqlConnection(_connectionString);
+
+                await connection.ExecuteAsync(
+                    @"INSERT INTO LoginInfo (UserName, PasswordHash, PasswordSalt, Role)
+                    VALUES (@UserName, @Hash, @Salt, @Role)",
+                    new
+                    {
+                        dto.UserName,
+                        Hash = hash,
+                        Salt = salt,
+                        dto.Role
+                    });
+
+                return Ok();
+            }
+            catch (SqlException ex)
+            {
+                // 2601 = duplicate key
+                // 2627 = unique constraint violation
+                if (ex.Number == 2627 || ex.Number == 2601)
+                {
+                    return BadRequest("Username already exists");
+                }
+
+                return StatusCode(500, "Database error");
+            }
+        }
+
+        [HttpPut("{id}")]
+        public async Task<IActionResult> UpdateUser(int id, UpdateUserDto dto)
+        {
+            try
+            {
+                using var connection = new SqlConnection(_connectionString);
+
+                await connection.ExecuteAsync(
+                    @"UPDATE LoginInfo
+                      SET UserName = @UserName,
+                          Role = @Role
+                      WHERE Id = @Id",
+                    new
+                    {
+                        Id = id,
+                        dto.UserName,
+                        dto.Role,
+                    });
+
+                return Ok();
+            }
+            catch (SqlException ex)
+            {
+                if (ex.Number == 2627 || ex.Number == 2601)
+                {
+                    return BadRequest("Username already exists");
+                }
+
+                return StatusCode(500, "Database error");
+            }
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteUser(int id)
+        {
+            using var connection = new SqlConnection(_connectionString);
+
+            await connection.ExecuteAsync(
+                "UPDATE LoginInfo SET IsActive = 0 WHERE Id = @Id",
+                new { Id = id });
+
+            return Ok();
+        }
+
+        [HttpPost("activate/{id}")]
+        public async Task<IActionResult> ActivateUser(int id)
+        {
+            using var connection = new SqlConnection(_connectionString);
+
+            await connection.ExecuteAsync(
+                @"UPDATE LoginInfo 
+                  SET IsActive = 1 
+                  WHERE Id = @Id",
+                new { Id = id });
+
+            return Ok();
         }
 
         // ----------------- Password Helpers -----------------
