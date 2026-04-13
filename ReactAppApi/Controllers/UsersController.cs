@@ -8,6 +8,7 @@ using System.Text.Json;
 using ReactAppApi.Contracts.Events;
 using Microsoft.Data.SqlClient;
 using static ReactAppApi.Models.UserDto;
+using Microsoft.AspNetCore.Authorization;
 
 namespace ReactAppApi.Controllers
 {
@@ -29,6 +30,7 @@ namespace ReactAppApi.Controllers
             _jwtService = jwtService;
         }
 
+        [AllowAnonymous]
         [HttpPost("login")]
         public async Task<IActionResult> Login(LoginDto dto)
         {
@@ -102,6 +104,7 @@ namespace ReactAppApi.Controllers
             }
         }
 
+        [AllowAnonymous]
         [HttpPost("refresh")]
         public async Task<IActionResult> Refresh([FromBody] RefreshRequest request)
         {
@@ -143,6 +146,7 @@ namespace ReactAppApi.Controllers
             return Ok(new LoginResponse(newAccessToken, newRefreshToken));
         }
 
+        [Authorize]
         [HttpGet]
         public async Task<IActionResult> GetUsers()
         {
@@ -155,6 +159,7 @@ namespace ReactAppApi.Controllers
             return Ok(users);
         }
 
+        [Authorize]
         [HttpPost]
         public async Task<IActionResult> CreateUser(CreateUserDto dto)
         {
@@ -190,6 +195,7 @@ namespace ReactAppApi.Controllers
             }
         }
 
+        [Authorize]
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateUser(int id, UpdateUserDto dto)
         {
@@ -222,6 +228,7 @@ namespace ReactAppApi.Controllers
             }
         }
 
+        [Authorize]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteUser(int id)
         {
@@ -234,6 +241,7 @@ namespace ReactAppApi.Controllers
             return Ok();
         }
 
+        [Authorize]
         [HttpPost("activate/{id}")]
         public async Task<IActionResult> ActivateUser(int id)
         {
