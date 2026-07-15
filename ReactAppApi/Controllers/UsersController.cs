@@ -42,7 +42,7 @@ namespace ReactAppApi.Controllers
             try
             {
                 var user = await connection.QuerySingleOrDefaultAsync<User>(
-                    "SELECT * FROM LoginInfo WHERE UserName = @UserName",
+                    "SELECT * FROM LoginInfo WHERE UserName = @UserName and IsActive = 1",
                     new { dto.UserName },
                     transaction);
 
