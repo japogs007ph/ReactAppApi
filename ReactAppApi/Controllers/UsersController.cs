@@ -10,7 +10,6 @@ using Microsoft.Data.SqlClient;
 using static ReactAppApi.Models.UserDto;
 using Microsoft.AspNetCore.Authorization;
 
-
 namespace ReactAppApi.Controllers
 {
     [ApiController]
@@ -19,19 +18,16 @@ namespace ReactAppApi.Controllers
     {
         private readonly string _connectionString;
         private readonly IJwtService _jwtService;
-        private readonly IWebHostEnvironment _environment;
 
         public record LoginResponse(string AccessToken, string RefreshToken);
 
         public record RefreshRequest(string RefreshToken);
 
-        public UsersController(IConfiguration configuration, IJwtService jwtService, IWebHostEnvironment environment)
+        public UsersController(IConfiguration configuration, IJwtService jwtService)
         {
             _connectionString = configuration.GetConnectionString("DefaultConnection")
                 ?? throw new Exception("Connection string not found.");
-
             _jwtService = jwtService;
-            _environment = environment; 
         }
 
         [AllowAnonymous]
@@ -97,17 +93,6 @@ namespace ReactAppApi.Controllers
                         Token = refreshToken,
                         ExpiresAt = DateTime.UtcNow.AddDays(7)
                     });
-
-               Response.Cookies.Append(
-               "RefreshToken",
-               refreshToken,
-               new CookieOptions
-               {
-                   HttpOnly = true,
-                   Secure = !_environment.IsDevelopment(), // true in production
-                   SameSite = SameSiteMode.Lax,
-                   Expires = DateTimeOffset.UtcNow.AddDays(7)
-               });
 
                 return Ok(new LoginResponse(accessToken, refreshToken));
 
