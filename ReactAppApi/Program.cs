@@ -82,8 +82,16 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
-app.UseSwagger();
-app.UseSwaggerUI();
+app.UseSwagger(c =>
+{
+    c.RouteTemplate = "api/swagger/{documentName}/swagger.json";
+});
+
+app.UseSwaggerUI(c =>
+{
+    c.RoutePrefix = "api/swagger";
+    c.SwaggerEndpoint("/api/swagger/v1/swagger.json", "ReactAppApi v1");
+});
 
 app.UseHttpsRedirection();
 
