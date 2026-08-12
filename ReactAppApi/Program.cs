@@ -11,6 +11,10 @@ AppContext.SetSwitch(
     false
 );
 
+// ---------------------------------------------------------
+// CORS
+// ---------------------------------------------------------
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowVite",
@@ -23,34 +27,54 @@ builder.Services.AddCors(options =>
         });
 });
 
-// JWT configuration
-builder.Services.AddScoped<IJwtService, JwtService>();
-var jwtSettings = builder.Configuration.GetSection("JwtSettings");
-var secretKey = jwtSettings.GetValue<string>("SecretKey");
+// ---------------------------------------------------------
+// JWT
+// ---------------------------------------------------------
 
-builder.Services.AddAuthentication("Bearer")
-.AddJwtBearer("Bearer", options =>
-{
-    options.TokenValidationParameters = new TokenValidationParameters
+builder.Services.AddScoped<IJwtService, JwtService>();
+
+var jwtSettings = builder.Configuration.GetSection("JwtSettings");
+var secretKey = jwtSettings.GetValue<string>("SecretKey") ?? throw new InvalidOperationException("JwtSettings:SecretKey is not configured.");
+
+builder.Services
+    .AddAuthentication("Bearer")
+    .AddJwtBearer("Bearer", options =>
     {
-        ValidateIssuer = true,
-        ValidateAudience = true,
-        ValidateLifetime = true,
-        ValidateIssuerSigningKey = true,
-        ValidIssuer = jwtSettings.GetValue<string>("Issuer"),
-        ValidAudience = jwtSettings.GetValue<string>("Audience"),
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
-        RoleClaimType = ClaimTypes.Role
-    };
-});
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+
+            ValidIssuer = jwtSettings.GetValue<string>("Issuer"),
+            ValidAudience = jwtSettings.GetValue<string>("Audience"),
+
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
+
+            RoleClaimType = ClaimTypes.Role
+        };
+    });
+
 builder.Services.AddAuthorization();
+
+// ---------------------------------------------------------
+// Background Services
+// ---------------------------------------------------------
 
 builder.Services.AddSingleton<IEventPublisher, EventPublisher>();
 builder.Services.AddHostedService<OutboxProcessor>();
 
+// ---------------------------------------------------------
+// Controllers
+// ---------------------------------------------------------
+
 builder.Services.AddControllers();
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
+
+// ---------------------------------------------------------
+// Swagger
+// ---------------------------------------------------------
 
 builder.Services.AddSwaggerGen(options =>
 {
@@ -80,7 +104,15 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+// ---------------------------------------------------------
+// Build
+// ---------------------------------------------------------
+
 var app = builder.Build();
+
+// ---------------------------------------------------------
+// Swagger
+// ---------------------------------------------------------
 
 app.UseSwagger(c =>
 {
@@ -93,12 +125,30 @@ app.UseSwaggerUI(c =>
     c.SwaggerEndpoint("/api/swagger/v1/swagger.json", "ReactAppApi v1");
 });
 
+// ---------------------------------------------------------
+// HTTPS
+// ---------------------------------------------------------
+
 app.UseHttpsRedirection();
+
+// ---------------------------------------------------------
+// CORS
+// ---------------------------------------------------------
+
 
 app.UseCors("AllowVite");
 
+// ---------------------------------------------------------
+// Authentication / Authorization
+// ---------------------------------------------------------
+
+
 app.UseAuthentication();
 app.UseAuthorization();
+
+// ---------------------------------------------------------
+// Controllers
+// ---------------------------------------------------------
 
 app.MapControllers();
 

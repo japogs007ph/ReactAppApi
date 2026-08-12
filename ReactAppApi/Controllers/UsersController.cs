@@ -18,17 +18,25 @@ namespace ReactAppApi.Controllers
     {
         private readonly string _connectionString;
         private readonly IJwtService _jwtService;
+        private readonly bool _secureCookies;
 
-        public record LoginResponse(string AccessToken, string RefreshToken);
-
-        public record RefreshRequest(string RefreshToken);
+        public record LoginResponse(string AccessToken, string UserName, string Role);
 
         public UsersController(IConfiguration configuration, IJwtService jwtService)
         {
             _connectionString = configuration.GetConnectionString("DefaultConnection")
                 ?? throw new Exception("Connection string not found.");
             _jwtService = jwtService;
+
+            _secureCookies =
+               configuration.GetValue<bool>(
+                   "CookieSettings:Secure"
+               );
         }
+
+        // ---------------------------------------------------------
+        // LOGIN
+        // ---------------------------------------------------------
 
         [AllowAnonymous]
         [HttpPost("login")]
@@ -94,8 +102,23 @@ namespace ReactAppApi.Controllers
                         ExpiresAt = DateTime.UtcNow.AddDays(7)
                     });
 
-                return Ok(new LoginResponse(accessToken, refreshToken));
+                // -------------------------------------------------
+                // Store refresh token in HttpOnly cookie
+                // -------------------------------------------------
 
+                SetRefreshTokenCookie(refreshToken);
+
+                // -------------------------------------------------
+                // Return access token only
+                // -------------------------------------------------
+
+                return Ok(
+                    new LoginResponse(
+                        accessToken,
+                        user.UserName,
+                        user.Role
+                    )
+                );
             }
             catch
             {
@@ -104,17 +127,26 @@ namespace ReactAppApi.Controllers
             }
         }
 
+        // ---------------------------------------------------------
+        // REFRESH TOKEN
+        // ---------------------------------------------------------
+
         [AllowAnonymous]
         [HttpPost("refresh")]
-        public async Task<IActionResult> Refresh([FromBody] RefreshRequest request)
+        public async Task<IActionResult> Refresh()
         {
+            var refreshToken = Request.Cookies["RefreshToken"];
+
+            if (string.IsNullOrWhiteSpace(refreshToken))
+                return Unauthorized("Refresh token not found.");
+
             using var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync();
 
             var tokenRow = await connection.QuerySingleOrDefaultAsync<dynamic>(
                 @"SELECT * FROM RefreshTokens 
                 WHERE Token = @Token AND RevokedAt IS NULL AND ExpiresAt > SYSUTCDATETIME()",
-                new { Token = request.RefreshToken });
+                new { Token = refreshToken });
 
             if (tokenRow == null)
                 return Unauthorized("Invalid refresh token");
@@ -122,6 +154,9 @@ namespace ReactAppApi.Controllers
             var user = await connection.QuerySingleAsync<User>(
                 "SELECT * FROM LoginInfo WHERE Id = @Id",
                 new { Id = (int)tokenRow.UserId });
+
+            if (!user.IsActive)
+                return Unauthorized();
 
             var newAccessToken = _jwtService.GenerateToken(user);
             var newRefreshToken = _jwtService.GenerateRefreshToken();
@@ -140,11 +175,45 @@ namespace ReactAppApi.Controllers
                     ExpiresAt = DateTime.UtcNow.AddDays(7)
                 });
 
-            if (newAccessToken == null)
-                return Unauthorized(); 
+            // -------------------------------------------------
+            // Replace refresh cookie
+            // -------------------------------------------------
 
-            return Ok(new LoginResponse(newAccessToken, newRefreshToken));
+            SetRefreshTokenCookie(newRefreshToken);
+
+            // -------------------------------------------------
+            // Return new access token
+            // -------------------------------------------------
+
+            return Ok(new
+            {
+                accessToken = newAccessToken
+            });
         }
+
+        // ---------------------------------------------------------
+        // LOGOUT
+        // ---------------------------------------------------------
+
+        [AllowAnonymous]
+        [HttpPost("logout")]
+        public IActionResult Logout()
+        {
+            Response.Cookies.Delete(
+                "RefreshToken",
+                new CookieOptions
+                {
+                    HttpOnly = true,
+                    Secure = _secureCookies,
+                    SameSite = SameSiteMode.Lax
+                });
+
+            return Ok();
+        }
+
+        // ---------------------------------------------------------
+        // GET USERS
+        // ---------------------------------------------------------
 
         [Authorize]
         [HttpGet]
@@ -158,6 +227,10 @@ namespace ReactAppApi.Controllers
 
             return Ok(users);
         }
+
+        // ---------------------------------------------------------
+        // CREATE USER
+        // ---------------------------------------------------------
 
         [Authorize]
         [HttpPost]
@@ -195,6 +268,10 @@ namespace ReactAppApi.Controllers
             }
         }
 
+        // ---------------------------------------------------------
+        // UPDATE USER
+        // ---------------------------------------------------------
+
         [Authorize]
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateUser(int id, UpdateUserDto dto)
@@ -228,6 +305,10 @@ namespace ReactAppApi.Controllers
             }
         }
 
+        // ---------------------------------------------------------
+        // DELETE USER
+        // ---------------------------------------------------------
+
         [Authorize]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteUser(int id)
@@ -240,6 +321,10 @@ namespace ReactAppApi.Controllers
 
             return Ok();
         }
+
+        // ---------------------------------------------------------
+        // ACTIVATE USER
+        // ---------------------------------------------------------
 
         [Authorize]
         [HttpPost("activate/{id}")]
@@ -256,7 +341,10 @@ namespace ReactAppApi.Controllers
             return Ok();
         }
 
-        // ----------------- Password Helpers -----------------
+        // ---------------------------------------------------------
+        // PASSWORD HELPERS
+        // ---------------------------------------------------------
+
         // Generate hash + salt
         private void CreatePasswordHash(string password, out byte[] hash, out byte[] salt)
         {
@@ -274,7 +362,31 @@ namespace ReactAppApi.Controllers
             return computed.SequenceEqual(hash);
         }
 
-        // ----------------- Hidden Admin Seeder -----------------
+        // ---------------------------------------------------------
+        // REFRESH TOKEN COOKIE
+        // ---------------------------------------------------------
+
+        private void SetRefreshTokenCookie(
+            string refreshToken)
+        {
+            Response.Cookies.Append(
+                "RefreshToken",
+                refreshToken,
+                new CookieOptions
+                {
+                    HttpOnly = true,
+                    Secure = _secureCookies,
+                    SameSite = SameSiteMode.Lax,
+                    Expires =
+                        DateTimeOffset.UtcNow.AddDays(7),
+                    Path = "/"
+                });
+        }
+
+        // ---------------------------------------------------------
+        // HIDDEN ADMIN SEEDER
+        // ---------------------------------------------------------
+
         [HttpPost("seed-admin")]
         [ApiExplorerSettings(IgnoreApi = true)] // Hides from Swagger
         public async Task<IActionResult> SeedAdmin()
