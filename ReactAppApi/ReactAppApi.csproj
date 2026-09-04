@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
@@ -9,20 +9,15 @@
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.79" />
 
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer"
-                      Version="8.0.19" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.19" />
 
-    <PackageReference Include="Microsoft.Data.SqlClient"
-                      Version="7.0.2" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.2" />
 
-    <PackageReference Include="RabbitMQ.Client"
-                      Version="7.2.1" />
+    <PackageReference Include="RabbitMQ.Client" Version="7.2.1" />
 
-    <PackageReference Include="Swashbuckle.AspNetCore"
-                      Version="6.6.2" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
 
-    <PackageReference Include="System.IdentityModel.Tokens.Jwt"
-                      Version="8.19.2" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.19.2" />
 
   </ItemGroup>
 
