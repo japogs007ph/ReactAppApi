@@ -15,5 +15,5 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
-            chmod +x /opt/operations/deploy.sh
-            /opt/operations/deploy.sh
+            chmod +x /var/www/ReactAppApi/deploy-api.sh
+            /var/www/ReactAppApi/deploy-api.sh
